@@ -41,13 +41,19 @@ export class Engine {
     this.settings = settings
   }
 
-  async start() {
+  /** Call straight from a tap or key press: some phones only allow audio to start there. */
+  unlock() {
+    if (this.ctx) return
     // Lets iPhones play the click with the silent switch on.
     const session = (navigator as { audioSession?: { type: string } }).audioSession
     if (session) session.type = 'playback'
+    this.ctx = new AudioContext({ latencyHint: 'interactive' })
+    void this.ctx.resume()
+  }
 
-    const ctx = new AudioContext({ latencyHint: 'interactive' })
-    this.ctx = ctx
+  async start() {
+    this.unlock()
+    const ctx = this.ctx!
     this.out = ctx.createGain()
     this.out.connect(ctx.destination)
     await ctx.resume()

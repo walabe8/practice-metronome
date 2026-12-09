@@ -76,7 +76,12 @@ export default function App() {
   const setTrainer = (patch: Partial<Settings['trainer']>) =>
     setSettings((s) => ({ ...s, trainer: { ...s.trainer, ...patch } }))
 
-  const toggle = () => setPlaying((p) => !p)
+  const playingNow = useRef(false)
+  playingNow.current = playing
+  const toggle = () => {
+    if (!playingNow.current) engine.current!.unlock()
+    setPlaying(!playingNow.current)
+  }
   const tap = () => {
     taps.current = [...taps.current.slice(-5), performance.now()]
     const bpm = tapTempo(taps.current)
@@ -264,11 +269,21 @@ export default function App() {
         </label>
         <div className={`reveal${trainer.on ? ' open' : ''}`} inert={!trainer.on}>
           <div>
-          <p className="sentence">
-            Add <NumberField label="BPM to add" value={trainer.step} min={1} max={50} onChange={(step) => setTrainer({ step })} /> BPM
-            every <NumberField label="Bars between steps" value={trainer.everyBars} min={1} max={64} onChange={(everyBars) => setTrainer({ everyBars })} /> bars
-            up to <NumberField label="Target BPM" value={trainer.target} min={MIN_BPM} max={MAX_BPM} onChange={(target) => setTrainer({ target })} />
-          </p>
+          <div className="trainer">
+            <label>
+              <span>Add (BPM)</span>
+              <NumberField label="BPM to add" value={trainer.step} min={1} max={50} onChange={(step) => setTrainer({ step })} />
+            </label>
+            <label>
+              <span>Every (bars)</span>
+              <NumberField label="Bars between steps" value={trainer.everyBars} min={1} max={64} onChange={(everyBars) => setTrainer({ everyBars })} />
+            </label>
+            <label>
+              <span>Up to (BPM)</span>
+              <NumberField label="Target BPM" value={trainer.target} min={MIN_BPM} max={MAX_BPM} onChange={(target) => setTrainer({ target })} />
+            </label>
+          </div>
+          {trainer.target <= bpm && <p className="note">Target is not above the current tempo, so nothing will speed up.</p>}
           </div>
         </div>
       </section>
