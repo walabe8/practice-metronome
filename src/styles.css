@@ -1,7 +1,7 @@
 :root {
   --page: #fbfbfb; --surface: #fff; --field: #f1f1f1; --line: #e4e4e4;
   --text: #171717; --muted: #6b6b6b; --ink: #fbfbfb;
-  --ease: cubic-bezier(.22, .72, .22, 1);
+  --ease: cubic-bezier(.22, 1, .36, 1);
   --mono: 'Geist Mono Variable', 'Cascadia Mono', Consolas, monospace;
   color-scheme: light dark;
 }
@@ -13,16 +13,17 @@ body { background: var(--page); color: var(--text); font: 15px/1.4 'Inter Variab
 main { max-width: 420px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-.stage { gap: 20px; padding-top: 12px; }
+.stage { position: relative; gap: 20px; padding-top: 12px; align-content: center; }
 button, select, input { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; touch-action: manipulation; user-select: none; transition: transform .2s var(--ease), background-color .13s; }
 button:active { transform: scale(.97); transition-duration: 90ms; }
 .beats { display: flex; justify-content: center; }
 .beat { flex: 1; max-width: 52px; height: 48px; display: grid; place-items: center; }
-.beat span { width: 16px; height: 16px; border-radius: 50%; background: var(--line); }
+.beat span { width: 16px; height: 16px; border-radius: 5px; background: var(--line); transition: transform .35s var(--ease), background-color .25s, border-radius .35s var(--ease); }
 .beat.accent span { width: 22px; height: 22px; background: var(--muted); }
 .beat.mute span { background: transparent; border: 2px dashed var(--muted); }
-.beat.on span { background: var(--text); transform: scale(1.35); }
+.beat.on span { background: var(--text); transform: scale(1.35) rotate(45deg); transition-duration: .08s; }
+@media (hover: hover) { .beat:hover span { transform: scale(1.2); } .round:hover, .secondary:hover { background: var(--line); } .primary:hover { transform: translateY(-2px); } .card:hover { border-color: color-mix(in srgb, var(--text) 22%, var(--line)); } }
 .tempo { display: flex; align-items: center; justify-content: space-between; }
 .tempo label { display: grid; justify-items: center; }
 .tempo small { color: var(--muted); font-size: 12px; letter-spacing: .12em; }
@@ -37,9 +38,10 @@ button:active { transform: scale(.97); transition-duration: 90ms; }
 .row input[type='range'] { flex: 1; max-width: 240px; }
 input[type='range'] { width: 100%; accent-color: var(--text); height: 28px; }
 select, .sentence input { background: var(--field); border: 0; border-radius: 10px; padding: 6px 10px; }
-.segmented { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--field); border-radius: 14px; padding: 4px; }
+.segmented { position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--field); border-radius: 14px; padding: 4px; }
 .segmented button { height: 36px; border-radius: 10px; color: var(--muted); font-size: 13px; }
-.segmented button[aria-pressed='true'] { background: var(--surface); color: var(--text); font-weight: 600; }
+.segmented button[aria-pressed='true'] { color: var(--text); font-weight: 600; }
+.segmented i { position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 20px) / 4); border-radius: 10px; background: var(--surface); transition: translate .45s var(--ease); }
 input[type='checkbox'] { appearance: none; width: 44px; height: 26px; border-radius: 13px; background: var(--field); border: 1px solid var(--line); position: relative; cursor: pointer; }
 input[type='checkbox']::after { content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: translate .18s var(--ease); }
 input[type='checkbox']:checked { background: var(--text); }
@@ -48,3 +50,42 @@ input[type='checkbox']:checked::after { translate: 18px 0; background: var(--ink
 .sentence input { width: 4.5ch; text-align: center; font-family: var(--mono); color: var(--text); }
 .hint { text-align: center; color: var(--muted); font-size: 12px; }
 @media (pointer: coarse) { .hint { display: none; } }
+
+.card { transition: border-color .25s; animation: enter .7s var(--ease) backwards; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.side .card:nth-child(1) { animation-delay: .09s; }
+.side .card:nth-child(2) { animation-delay: .18s; }
+@keyframes enter { from { opacity: 0; transform: translateY(18px); } }
+.pulse { position: absolute; inset: -1px; border: 2px solid var(--text); border-radius: 20px; opacity: 0; pointer-events: none; }
+.dial { cursor: ns-resize; touch-action: none; }
+.bpm { cursor: inherit; transition: scale .45s var(--ease); }
+.dial:active .bpm { scale: 1.06; }
+.tempo small em { display: inline-block; font-style: normal; text-transform: uppercase; animation: swap .32s var(--ease); }
+@keyframes swap { from { opacity: 0; transform: translateY(8px); } }
+.reveal { display: grid; grid-template-rows: 0fr; opacity: 0; margin-top: -14px; transition: grid-template-rows .45s var(--ease), opacity .32s var(--ease), margin .45s var(--ease); }
+.reveal > div { overflow: hidden; min-height: 0; }
+.reveal.open { grid-template-rows: 1fr; opacity: 1; margin-top: 0; }
+
+/* Desktop and landscape phones: the stage beside the controls. */
+@media (min-width: 760px), (orientation: landscape) and (min-width: 600px) {
+  main { max-width: 940px; min-height: 100dvh; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-content: center; }
+  .hint { grid-column: 1 / -1; }
+  .bpm { font-size: clamp(88px, 13vw, 144px); }
+}
+/* Tall phones: let the stage use the spare height. */
+@media (max-width: 599px) and (min-height: 760px) {
+  .stage { min-height: 46dvh; }
+  .bpm { font-size: clamp(88px, 28vw, 124px); }
+}
+/* Sideways phone: keep Start on screen. */
+@media (orientation: landscape) and (max-height: 500px) {
+  main { padding-block: 8px; }
+  .stage { gap: 6px; padding-block: 4px 12px; }
+  .beat { height: 32px; }
+  .stage .bpm { font-size: 72px; }
+  .primary, .secondary { height: 48px; }
+  .hint { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { clampBpm, tapTempo, trainerBpm } from './tempo.ts'
+import { clampBpm, tapTempo, tempoName, trainerBpm } from './tempo.ts'
 
 test('clamps to the supported range', () => {
   assert.equal(clampBpm(1), 30)
@@ -21,4 +21,10 @@ test('speed trainer steps every N bars and stops at the target', () => {
   assert.equal(trainerBpm(105, 8, t), 108)
   assert.equal(trainerBpm(108, 12, t), 108)
   assert.equal(trainerBpm(100, 4, { ...t, on: false }), 100)
+})
+
+test('names the tempo', () => {
+  assert.equal(tempoName(90), 'Andante')
+  assert.equal(tempoName(120), 'Allegro')
+  assert.equal(tempoName(300), 'Prestissimo')
 })

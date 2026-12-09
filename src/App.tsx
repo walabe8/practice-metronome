@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Minus, Play, Plus, Square } from 'lucide-react'
 import { Engine, type Accent, type Settings } from './engine.ts'
-import { clampBpm, tapTempo, MAX_BPM, MIN_BPM } from './tempo.ts'
+import { clampBpm, tapTempo, tempoName, MAX_BPM, MIN_BPM } from './tempo.ts'
 
 const SIGNATURES: Record<string, number> = { '2/4': 2, '3/4': 3, '4/4': 4, '5/4': 5, '6/8': 6, '7/8': 7 }
 const SUBDIVISIONS = [
@@ -48,6 +48,7 @@ function NumberField(props: { label: string; value: number; min: number; max: nu
       className={props.className}
       aria-label={props.label}
       inputMode="numeric"
+      maxLength={3}
       value={draft ?? props.value}
       onFocus={(e) => e.target.select()}
       onChange={(e) => setDraft(e.target.value.replace(/\D/g, ''))}
@@ -66,6 +67,8 @@ export default function App() {
   const engine = useRef<Engine>(null)
   engine.current ??= new Engine(() => latest.current)
   const taps = useRef<number[]>([])
+  const pulse = useRef<HTMLDivElement>(null)
+  const drag = useRef<{ y: number; bpm: number; moved: boolean } | null>(null)
 
   const set = (patch: Partial<Saved>) => setSettings((s) => ({ ...s, ...patch }))
   const setBpm = (bpm: number) => set({ bpm: clampBpm(bpm) })
@@ -135,6 +138,50 @@ export default function App() {
     }
   }, [playing])
 
+  // A ring that breathes out from the stage on every audible beat.
+  useEffect(() => {
+    const accent = latest.current.accents[beat]
+    if (!accent || accent === 'mute' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const strong = accent === 'accent'
+    pulse.current?.animate(
+      [{ opacity: strong ? 0.9 : 0.35, transform: 'scale(1)' }, { opacity: 0, transform: `scale(${strong ? 1.035 : 1.018})` }],
+      { duration: Math.min(450, 60000 / latest.current.bpm), easing: 'cubic-bezier(.22,1,.36,1)' },
+    )
+  }, [beat])
+
+  // Drag the big number up or down to change tempo; a plain tap still lets you type.
+  const dragStart = (e: React.PointerEvent<HTMLElement>) => {
+    // Stop the input taking focus and selecting its text, which would hijack the drag.
+    const input = e.currentTarget.querySelector('input')!
+    if (document.activeElement === input) return
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    drag.current = { y: e.clientY, bpm: latest.current.bpm, moved: false }
+  }
+  const dragMove = (e: React.PointerEvent<HTMLElement>) => {
+    const d = drag.current
+    if (!d) return
+    if (e.buttons === 0) {
+      drag.current = null
+      return
+    }
+    const dy = d.y - e.clientY
+    if (!d.moved && Math.abs(dy) < 6) return
+    if (!d.moved) {
+      d.moved = true
+    }
+    setBpm(d.bpm + dy / 3)
+  }
+  const dragEnd = (e: React.PointerEvent<HTMLElement>) => {
+    const input = e.currentTarget.querySelector('input')!
+    if (drag.current?.moved) input.blur()
+    else if (drag.current && e.type === 'pointerup') {
+      input.focus()
+      input.select()
+    }
+    drag.current = null
+  }
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return
@@ -155,7 +202,8 @@ export default function App() {
 
   return (
     <main>
-      <section className="card stage">
+      <section className={`card stage${playing ? ' playing' : ''}`}>
+        <div className="pulse" ref={pulse} aria-hidden="true" />
         <div className="beats">
           {accents.map((a, i) => (
             <button
@@ -171,9 +219,9 @@ export default function App() {
 
         <div className="tempo">
           <button className="round" aria-label="Slower" onClick={() => nudge(-1)}><Minus /></button>
-          <label>
+          <label className="dial" onClick={(e) => e.preventDefault()} onPointerDown={dragStart} onPointerMove={dragMove} onPointerUp={dragEnd} onPointerCancel={dragEnd}>
             <NumberField className="bpm" label="Tempo in BPM" value={bpm} min={MIN_BPM} max={MAX_BPM} onChange={setBpm} />
-            <small>BPM</small>
+            <small>BPM · <em key={tempoName(bpm)}>{tempoName(bpm)}</em></small>
           </label>
           <button className="round" aria-label="Faster" onClick={() => nudge(1)}><Plus /></button>
         </div>
@@ -189,6 +237,7 @@ export default function App() {
         </div>
       </section>
 
+      <div className="side">
       <section className="card">
         <div className="row">
           <span>Time signature</span>
@@ -197,6 +246,7 @@ export default function App() {
           </select>
         </div>
         <div className="segmented" role="group" aria-label="Subdivision">
+          <i aria-hidden="true" style={{ translate: `calc(${SUBDIVISIONS.findIndex((s) => s.value === subdivision)} * (100% + 4px))` }} />
           {SUBDIVISIONS.map((s) => (
             <button key={s.value} aria-pressed={s.value === subdivision} onClick={() => set({ subdivision: s.value })}>{s.label}</button>
           ))}
@@ -212,14 +262,17 @@ export default function App() {
           <span>Speed trainer</span>
           <input type="checkbox" role="switch" checked={trainer.on} onChange={(e) => setTrainer({ on: e.target.checked })} />
         </label>
-        {trainer.on && (
+        <div className={`reveal${trainer.on ? ' open' : ''}`} inert={!trainer.on}>
+          <div>
           <p className="sentence">
             Add <NumberField label="BPM to add" value={trainer.step} min={1} max={50} onChange={(step) => setTrainer({ step })} /> BPM
             every <NumberField label="Bars between steps" value={trainer.everyBars} min={1} max={64} onChange={(everyBars) => setTrainer({ everyBars })} /> bars
             up to <NumberField label="Target BPM" value={trainer.target} min={MIN_BPM} max={MAX_BPM} onChange={(target) => setTrainer({ target })} />
           </p>
-        )}
+          </div>
+        </div>
       </section>
+      </div>
 
       <p className="hint">Space start/stop · arrows tempo (Shift ±10) · T tap</p>
     </main>

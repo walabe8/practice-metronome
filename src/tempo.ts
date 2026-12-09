@@ -3,6 +3,13 @@ export const MAX_BPM = 300
 
 export const clampBpm = (bpm: number) => Math.min(MAX_BPM, Math.max(MIN_BPM, Math.round(bpm)))
 
+const NAMES: [number, string][] = [
+  [40, 'Grave'], [60, 'Largo'], [66, 'Larghetto'], [76, 'Adagio'], [108, 'Andante'],
+  [120, 'Moderato'], [156, 'Allegro'], [176, 'Vivace'], [200, 'Presto'],
+]
+
+export const tempoName = (bpm: number) => NAMES.find(([below]) => bpm < below)?.[1] ?? 'Prestissimo'
+
 /** BPM from tap timestamps (ms). A pause longer than 2 s starts a new count. */
 export function tapTempo(taps: number[]): number | null {
   let start = taps.length - 1
